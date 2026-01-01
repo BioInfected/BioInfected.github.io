@@ -34,11 +34,55 @@
             background: #e8f5e9;
             border-radius: 3px;
         }
+
+        .search-container {
+            position: sticky;
+            top: 0;
+            background: white;
+            padding: 15px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            margin-bottom: 20px;
+            z-index: 100;
+        }
+
+        #searchInput {
+            width: 100%;
+            padding: 12px;
+            font-size: 16px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+        }
+
+        #searchInput:focus {
+            outline: none;
+            border-color: #27ae60;
+        }
+
+        .question.hidden {
+            display: none;
+        }
+
+        .highlight {
+            background: yellow;
+            font-weight: bold;
+        }
+
+        #resultCount {
+            margin-top: 10px;
+            color: #666;
+            font-size: 14px;
+        }
     </style>
+
 </head>
 
 <body>
     <h1>Экология - Правильные ответы</h1>
+
+    <div class="search-container">
+        <input type="text" id="searchInput" placeholder="Поиск по вопросам...">
+        <div id="resultCount"></div>
+    </div>
 
     <div class="question">
         <div class="question-text">1) Самое красивое озеро в РТ:</div>
@@ -650,6 +694,98 @@
         <div class="question-text">117) В каком году был принят «Водный кодекс Республики Таджикистан»?</div>
         <div class="answer">D) В 2000 году</div>
     </div>
+
+    <script>
+        const searchInput = document.getElementById('searchInput');
+        const questions = document.querySelectorAll('.question');
+        const resultCount = document.getElementById('resultCount');
+
+        function fuzzyMatch(text, query) {
+            text = text.toLowerCase();
+            query = query.toLowerCase();
+
+            // Точное совпадение - максимальный приоритет
+            if (text.includes(query)) {
+                const words = query.split(' ');
+                let wordMatches = 0;
+                words.forEach(word => {
+                    if (word.length > 2 && text.includes(word)) {
+                        wordMatches++;
+                    }
+                });
+                return 100 + wordMatches * 10;
+            }
+
+            // Fuzzy match - низкий приоритет
+            let score = 0;
+            let queryIndex = 0;
+
+            for (let i = 0; i < text.length && queryIndex < query.length; i++) {
+                if (text[i] === query[queryIndex]) {
+                    score++;
+                    queryIndex++;
+                }
+            }
+
+            return (score / query.length) * 50;
+        }
+
+        function highlightText(element, query) {
+            const originalText = element.getAttribute('data-original') || element.textContent;
+            if (!element.getAttribute('data-original')) {
+                element.setAttribute('data-original', originalText);
+            }
+
+            if (!query) {
+                element.innerHTML = originalText;
+                return;
+            }
+
+            const regex = new RegExp(`(${query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
+            element.innerHTML = originalText.replace(regex, '<span class="highlight">$1</span>');
+        }
+
+        searchInput.addEventListener('input', function () {
+            const query = this.value.trim();
+
+            if (!query) {
+                questions.forEach(q => {
+                    q.classList.remove('hidden');
+                    const questionText = q.querySelector('.question-text');
+                    highlightText(questionText, '');
+                });
+                resultCount.textContent = '';
+                return;
+            }
+
+            const results = [];
+
+            questions.forEach(q => {
+                const questionText = q.querySelector('.question-text');
+                const answerText = q.querySelector('.answer');
+                const fullText = questionText.textContent + ' ' + answerText.textContent;
+
+                const score = fuzzyMatch(fullText, query);
+
+                if (score > 60) {
+                    results.push({ element: q, score: score, questionText: questionText });
+                }
+            });
+
+            results.sort((a, b) => b.score - a.score);
+
+            questions.forEach(q => q.classList.add('hidden'));
+
+            results.forEach(result => {
+                result.element.classList.remove('hidden');
+                highlightText(result.questionText, query);
+            });
+
+            resultCount.textContent = results.length > 0
+                ? `Найдено: ${results.length}`
+                : 'Ничего не найдено';
+        });
+    </script>
 </body>
 
 </html>
